@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123A26">
+<title>Photobooth du Grinch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Lora:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--sapin:#123A26;--rouge:#E5484D;--creme:#F3E9D2;--vert:#2E8B57}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#1f5a3b,#0c2618 70%);color:var(--creme);font-family:Lora,Georgia,serif;text-align:center;min-height:100vh}
+main{width:min(100%,780px);margin:auto;padding:10px 8px 24px}
+h2{font-family:"Mountains of Christmas",Georgia,serif;color:var(--rouge);font-size:1.8rem;margin:8px 0}
+p{margin:4px 0 10px}
+.stage{position:relative;width:min(100%,740px);aspect-ratio:3/2;margin:0 auto 10px;overflow:hidden;isolation:isolate;background:#0c2618;border-radius:6px}
+#video{position:absolute;object-fit:cover;background:transparent;transform:scaleX(-1)}
+#frame{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+button.action,.download{border:2px solid var(--creme);border-radius:12px;background:linear-gradient(#E5484D,#a5262b);color:var(--creme);padding:11px 16px;min-height:46px;font-weight:700;font-size:1rem;font-family:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button.alt{background:linear-gradient(#2E8B57,#1a5534)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.controls{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin:10px auto}
+#status{min-height:1.5em;font-size:.92rem;color:#E7D9B8;padding:0 8px}
+#result{display:none;margin:16px auto}
+#finalImage{display:block;width:min(100%,740px);margin:auto;border:3px solid var(--rouge);border-radius:14px}
+.hint{max-width:520px;margin:14px auto;color:#c9d8c4;font-size:.82rem;line-height:1.45}
+footer{color:#9fb79f;font-size:.75rem;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <p style="margin-top:12px">Prends-toi en photo avec le Grinch&nbsp;!&nbsp;📸🎄</p>
+  <div class="stage" id="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <img id="frame" alt="Cadre de Noël avec le Grinch, un sapin et le tampon Affaire classée">
+  </div>
+  <div class="controls">
+    <button class="action" id="start">🎥 Ouvrir la caméra</button>
+    <button class="action alt" id="flip" disabled>🔄 Caméra avant / arrière</button>
+    <button class="action" id="take" disabled>📸 Prendre la photo</button>
+  </div>
+  <p id="status" role="status">Appuie sur « Ouvrir la caméra » puis autorise l’accès à la caméra.</p>
+  <section id="result">
+    <h2>Ton souvenir est prêt !</h2>
+    <img id="finalImage" alt="Photo avec le cadre du Grinch">
+    <div class="controls">
+      <a class="download" id="download" download="photo-grinch-noel.png">⬇️ Enregistrer la photo</a>
+      <button class="action alt" id="again">Recommencer</button>
+    </div>
+  </section>
+  <p class="hint">Les photos ne sont pas envoyées sur un serveur. Pour un meilleur cadrage, tiens le téléphone à l’horizontale. Sur iPhone, ouvre l’image enregistrée puis choisis « Enregistrer l’image » pour l’ajouter à Photos.</p>
+  <footer>Joyeux Noël, bande de lutins ! 🎄</footer>
+</main>
+<script>
+/* ---------- Cadre du Grinch, format paysage (1536 x 1024) ---------- */
+const FW=1536, FH=1024;
+const HOLE={x:36,y:36,w:1180,h:860};
+const C={sapin:'#123A26',rouge:'#E5484D',creme:'#F3E9D2',vert:'#2E8B57',or:'#F2C14E',sombre:'#06160d'};
+const TITLE_FONT='"Mountains of Christmas", Georgia, serif';
+const BODY_FONT='Lora, Georgia, serif';
+
+/* Le Grinch (dessin vectoriel original) */
+const GRINCH_SVG=`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="520" viewBox="0 0 400 520">
+<defs>
+<radialGradient id="peau" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#CFF25A"/><stop offset=".6" stop-color="#A5D92E"/><stop offset="1" stop-color="#7DB61A"/></radialGradient>
+<linearGradient id="rouge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E5484D"/><stop offset="1" stop-color="#A5262B"/></linearGradient>
+<clipPath id="oeilG"><ellipse cx="160" cy="204" rx="27" ry="16"/></clipPath>
+<clipPath id="oeilD"><ellipse cx="240" cy="204" rx="27" ry="16"/></clipPath>
+</defs>
+<path d="M30 520 C40 410 110 350 200 345 C290 350 360 410 370 520 Z" fill="url(#rouge)" stroke="#6e1518" stroke-width="4"/>
+<path d="M190 380 h20 v140 h-20 z" fill="#F3E9D2"/>
+<path d="M100 362 C140 330 260 330 300 362 C280 394 120 394 100 362 Z" fill="#F3E9D2" stroke="#c9bd9f" stroke-width="3"/>
+<path d="M84 200 Q60 204 52 196 Q62 214 56 222 Q40 224 34 218 Q46 238 40 248 Q56 252 50 268 Q70 266 76 286 Q86 276 98 280 Z" fill="#9ED52C"/>
+<path d="M316 200 Q340 204 348 196 Q338 214 344 222 Q360 224 366 218 Q354 238 360 248 Q344 252 350 268 Q330 266 324 286 Q314 276 302 280 Z" fill="#9ED52C"/>
+<path d="M200 58 C246 58 276 104 290 150 C324 172 340 214 332 254 C324 304 270 338 200 340 C130 338 76 304 68 254 C60 214 76 172 110 150 C124 104 154 58 200 58 Z" fill="url(#peau)"/>
+<g transform="rotate(6 160 204)">
+ <ellipse cx="160" cy="204" rx="27" ry="16" fill="#F1EEC6"/>
+ <g clip-path="url(#oeilG)"><circle cx="156" cy="208" r="11" fill="#7E8C2E"/><circle cx="156" cy="208" r="5" fill="#141414"/><circle cx="160" cy="205" r="2" fill="#fff"/><rect x="125" y="180" width="70" height="22" fill="#A5D92E"/></g>
+ <path d="M134 202 Q160 198 187 203" fill="none" stroke="#4E8410" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g transform="rotate(-6 240 204)">
+ <ellipse cx="240" cy="204" rx="27" ry="16" fill="#F1EEC6"/>
+ <g clip-path="url(#oeilD)"><circle cx="236" cy="208" r="11" fill="#7E8C2E"/><circle cx="236" cy="208" r="5" fill="#141414"/><circle cx="240" cy="205" r="2" fill="#fff"/><rect x="205" y="180" width="70" height="22" fill="#A5D92E"/></g>
+ <path d="M213 203 Q240 198 266 202" fill="none" stroke="#4E8410" stroke-width="4" stroke-linecap="round"/>
+</g>
+<path d="M112 196 C126 174 170 172 198 196 C174 186 136 186 112 202 Z" fill="#6FA916"/>
+<path d="M112 196 q-10 -4 -16 -2 q8 2 10 8 Z M126 182 q-4 -8 -2 -12 q2 6 8 8 Z M150 176 q0 -8 4 -12 q0 6 4 10 Z" fill="#6FA916"/>
+<path d="M288 196 C274 174 230 172 202 196 C226 186 264 186 288 202 Z" fill="#6FA916"/>
+<path d="M288 196 q10 -4 16 -2 q-8 2 -10 8 Z M274 182 q4 -8 2 -12 q-2 6 -8 8 Z M250 176 q0 -8 -4 -12 q0 6 -4 10 Z" fill="#6FA916"/>
+<circle cx="200" cy="240" r="16" fill="#8CC722" stroke="#5E9614" stroke-width="2"/>
+<circle cx="194" cy="234" r="4.5" fill="#fff" opacity=".45"/>
+<path d="M176 290 C196 298 222 294 240 280 C222 288 198 290 176 290 Z" fill="#E59C93"/>
+<path d="M164 286 C186 286 220 284 240 278 C250 275 258 268 262 260" fill="none" stroke="#5E9614" stroke-width="4" stroke-linecap="round"/>
+<path d="M266 252 C278 258 284 270 280 284 M178 318 Q200 326 222 318" fill="none" stroke="#7DB61A" stroke-width="3" stroke-linecap="round"/>
+<path d="M96 160 C104 80 190 40 270 56 C330 68 372 120 372 178 C352 150 330 128 306 140 Z" fill="url(#rouge)" stroke="#6e1518" stroke-width="4" stroke-linejoin="round"/>
+<path d="M84 164 C150 136 250 126 316 138 C326 142 326 164 318 168 C250 158 152 166 92 192 C80 196 74 170 84 164 Z" fill="#F3E9D2" stroke="#c9bd9f" stroke-width="3"/>
+<circle cx="372" cy="186" r="20" fill="#F3E9D2" stroke="#c9bd9f" stroke-width="3"/>
+<path d="M40 520 C50 470 80 440 112 430 C140 436 158 470 160 520 Z" fill="url(#rouge)" stroke="#6e1518" stroke-width="4"/>
+<g fill="none" stroke="#6FA916" stroke-width="18" stroke-linecap="round">
+ <path d="M92 392 C80 360 70 338 58 322"/><path d="M104 386 C102 350 98 326 92 304"/><path d="M118 386 C122 352 124 330 122 308"/><path d="M132 404 C150 392 162 378 170 362"/>
+</g>
+<ellipse cx="110" cy="404" rx="29" ry="25" fill="#A5D92E"/>
+<g fill="none" stroke="#B4E23C" stroke-width="12" stroke-linecap="round">
+ <path d="M92 392 C80 360 70 338 58 322"/><path d="M104 386 C102 350 98 326 92 304"/><path d="M118 386 C122 352 124 330 122 308"/><path d="M132 404 C150 392 162 378 170 362"/>
+</g>
+<ellipse cx="112" cy="432" rx="36" ry="15" fill="#F3E9D2" stroke="#c9bd9f" stroke-width="3" transform="rotate(-10 112 432)"/>
+</svg>`;
+
+function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});}
+function rrect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+function shade(hex,p){
+  const n=parseInt(hex.slice(1),16);const r=n>>16,g=(n>>8)&255,b=n&255;
+  const f=v=>Math.round(p<0?v*(1+p):v+(255-v)*p);
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+function snowflake(ctx,x,y,s,alpha){
+  ctx.save();ctx.translate(x,y);ctx.globalAlpha=alpha;ctx.strokeStyle=C.creme;ctx.lineWidth=3;ctx.lineCap='round';
+  for(let i=0;i<3;i++){
+    ctx.rotate(Math.PI/3);ctx.beginPath();ctx.moveTo(-s,0);ctx.lineTo(s,0);
+    ctx.moveTo(s*0.6,0);ctx.lineTo(s*0.85,-s*0.22);ctx.moveTo(s*0.6,0);ctx.lineTo(s*0.85,s*0.22);
+    ctx.moveTo(-s*0.6,0);ctx.lineTo(-s*0.85,-s*0.22);ctx.moveTo(-s*0.6,0);ctx.lineTo(-s*0.85,s*0.22);ctx.stroke();
+  }
+  ctx.restore();
+}
+function ornament(ctx,x,top,len,r,color){
+  ctx.save();
+  ctx.strokeStyle=C.creme;ctx.globalAlpha=.7;ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+len);ctx.stroke();ctx.globalAlpha=1;
+  ctx.fillStyle=C.or;ctx.fillRect(x-r*0.32,top+len,r*0.64,r*0.32);
+  const cy=top+len+r*0.3+r;
+  const g=ctx.createRadialGradient(x-r*0.35,cy-r*0.35,r*0.1,x,cy,r);
+  g.addColorStop(0,'#ffffff');g.addColorStop(0.18,color);g.addColorStop(1,shade(color,-0.45));
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,cy,r,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(243,233,210,.55)';ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(x,cy,r*0.98,r*0.28,0,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+}
+function star(ctx,x,y,r,color){
+  ctx.save();ctx.fillStyle=color;ctx.beginPath();
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.45:r;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}
+  ctx.closePath();ctx.fill();ctx.restore();
+}
+function tree(ctx,cx,base,h){
+  ctx.save();
+  const w=h*0.62, top=base-h;
+  ctx.fillStyle='#6b3f22';ctx.fillRect(cx-h*0.06,base-h*0.1,h*0.12,h*0.1);
+  for(const [a,b,wf] of [[0.42,0.90,1.0],[0.20,0.65,0.78],[0.0,0.40,0.56]]){
+    ctx.fillStyle=C.vert;ctx.strokeStyle=C.creme;ctx.lineWidth=3;ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(cx,top+h*a);ctx.lineTo(cx+w*wf/2,top+h*b);ctx.lineTo(cx-w*wf/2,top+h*b);
+    ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  for(const [dx,dy,col] of [[-0.16,0.30,C.rouge],[0.14,0.42,C.or],[-0.08,0.55,C.creme],[0.06,0.70,C.rouge],[-0.18,0.18,C.or],[0.2,0.2,C.creme]]){
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(cx+dx*h,base-h*dy,h*0.03,0,Math.PI*2);ctx.fill();
+  }
+  star(ctx,cx,base-h*0.94,h*0.08,C.or);
+  ctx.restore();
+}
+function stamp(ctx,cx,cy){
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.04);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const l1='AFFAIRE CLASSÉE', l2='NOËL EST SAUVÉ !', l3='N° D’AFFAIRE : 2512';
+  ctx.font=`700 34px ${BODY_FONT}`;const w1=ctx.measureText(l1).width;
+  const sw=w1+56, sh=134;
+  ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=16;ctx.shadowOffsetY=6;
+  ctx.fillStyle='rgba(243,233,210,.95)';rrect(ctx,-sw/2,-sh/2,sw,sh,12);ctx.fill();ctx.shadowColor='transparent';
+  ctx.strokeStyle=C.rouge;ctx.lineWidth=7;rrect(ctx,-sw/2+8,-sh/2+8,sw-16,sh-16,8);ctx.stroke();
+  ctx.lineWidth=2;rrect(ctx,-sw/2+18,-sh/2+18,sw-36,sh-36,5);ctx.stroke();
+  ctx.fillStyle=C.rouge;ctx.fillText(l1,0,-28);
+  ctx.font=`700 26px ${BODY_FONT}`;ctx.fillText(l2,0,8);
+  ctx.font='700 18px "Courier New", monospace';ctx.fillStyle='#7a1d20';ctx.fillText(l3,0,40);
+  ctx.restore();
+}
+
+async function drawFrame(){
+  const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;const ctx=cv.getContext('2d');
+  // fond
+  const bg=ctx.createRadialGradient(FW*0.4,FH*0.4,80,FW/2,FH/2,FW*0.7);
+  bg.addColorStop(0,'#1d5137');bg.addColorStop(1,'#0a2116');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,FW,FH);
+  [[1270,330,16,.25],[1420,250,12,.2],[1500,540,14,.2]]
+    .forEach(([x,y,s,a])=>snowflake(ctx,x,y,s,a));
+  // trou pour la photo
+  ctx.save();ctx.globalCompositeOperation='destination-out';
+  rrect(ctx,HOLE.x,HOLE.y,HOLE.w,HOLE.h,28);ctx.fill();ctx.restore();
+  // bordure sucre d'orge
+  const o=9;
+  ctx.lineWidth=18;ctx.strokeStyle=C.creme;rrect(ctx,HOLE.x-o,HOLE.y-o,HOLE.w+2*o,HOLE.h+2*o,28+o);ctx.stroke();
+  ctx.setLineDash([30,30]);ctx.strokeStyle=C.rouge;ctx.stroke();ctx.setLineDash([]);
+  // boules suspendues (colonne de droite)
+  ornament(ctx,1290,0,260,22,C.or);
+  ornament(ctx,1470,0,310,26,C.rouge);
+  // tampon
+  stamp(ctx,1340,118);
+  // sapin + texte en bas
+  tree(ctx,64,1018,104);
+  ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.font=`700 62px ${TITLE_FONT}`;
+  ctx.fillStyle=C.sombre;ctx.fillText('Joyeux Noël, bande de lutins !',520,999);
+  ctx.fillStyle=C.creme;ctx.fillText('Joyeux Noël, bande de lutins !',516,996);
+  // le Grinch, en bas à droite
+  // Si un fichier grinch.png (fond transparent) est dans le dossier, il remplace le dessin.
+  let img=null;
+  try{img=await loadImg('grinch.png');}catch(_){}
+  if(!img){try{img=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(GRINCH_SVG));}catch(_){}}
+  if(img){
+    // en bas à droite, il déborde un peu sur la photo
+    const h=440, w=img.width*h/img.height;
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=22;ctx.shadowOffsetY=6;
+    ctx.drawImage(img,FW-w,FH-h,w,h);ctx.restore();
+  }
+  return cv.toDataURL('image/png');
+}
+const frame=document.querySelector('#frame');
+const frameReady=(async()=>{
+  try{
+    await Promise.race([
+      Promise.all([document.fonts.load(`700 76px ${TITLE_FONT}`),document.fonts.load(`700 42px ${BODY_FONT}`)]),
+      new Promise(r=>setTimeout(r,2500))
+    ]);
+  }catch(_){}
+  frame.src=await drawFrame();
+})();
+
+/* ---------- Caméra ---------- */
+const video=document.querySelector('#video'), start=document.querySelector('#start');
+Object.assign(video.style,{left:HOLE.x/FW*100+'%',top:HOLE.y/FH*100+'%',width:HOLE.w/FW*100+'%',height:HOLE.h/FH*100+'%'});
+const take=document.querySelector('#take'), flip=document.querySelector('#flip');
+const statusEl=document.querySelector('#status'), result=document.querySelector('#result');
+const finalImage=document.querySelector('#finalImage'), download=document.querySelector('#download');
+let stream=null,facing='environment',photoUrl=null;
+async function openCamera(){
+  try{
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported');
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},resizeMode:{ideal:'none'}},audio:false});
+    video.srcObject=stream;
+    await new Promise((resolve,reject)=>{ if(video.readyState>=1) return resolve(); video.onloadedmetadata=resolve; video.onerror=reject; });
+    await video.play();
+    const track=stream.getVideoTracks()[0];
+    const settings=track.getSettings();
+    // Android : flux natif non recadré (resizeMode none) et zoom minimal si disponible.
+    try {
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      if (caps.zoom && Number.isFinite(caps.zoom.min)) {
+        await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+      }
+    } catch (_) { /* Some browsers do not expose camera zoom controls. */ }
+    if(settings.facingMode) facing=settings.facingMode;
+    video.style.transform=facing==='user'?'scaleX(-1)':'none';
+    take.disabled=false;flip.disabled=false;
+    statusEl.textContent='Caméra prête ! Tu peux changer de caméra ou prendre la photo.';
+  }catch(e){statusEl.textContent='La caméra ne s’ouvre pas. Autorise-la dans le navigateur et vérifie que le site utilise HTTPS.';}
+}
+start.addEventListener('click',openCamera);
+flip.addEventListener('click',async()=>{facing=facing==='user'?'environment':'user';await openCamera();});
+take.addEventListener('click',async()=>{
+  if(!video.videoWidth || !video.videoHeight)return;
+  await frameReady;
+  const canvas=document.createElement('canvas');canvas.width=FW;canvas.height=FH;
+  const ctx=canvas.getContext('2d');
+  const vw=video.videoWidth,vh=video.videoHeight;
+  const mirrored=facing==='user';
+  // La vidéo est dessinée dans l'ouverture du cadre uniquement.
+  const scale=Math.max(HOLE.w/vw,HOLE.h/vh);
+  const dw=vw*scale, dh=vh*scale;
+  const dx=HOLE.x+(HOLE.w-dw)/2, dy=HOLE.y+(HOLE.h-dh)/2;
+  ctx.save();
+  if(mirrored){ctx.translate(FW,0);ctx.scale(-1,1);}
+  ctx.drawImage(video,dx,dy,dw,dh);
+  ctx.restore();
+  const overlay=new Image();
+  overlay.onload=()=>{
+    ctx.drawImage(overlay,0,0,FW,FH);
+    canvas.toBlob(blob=>{
+      if(!blob){statusEl.textContent='Impossible de créer la photo. Réessaie.';return;}
+      if(photoUrl)URL.revokeObjectURL(photoUrl);
+      photoUrl=URL.createObjectURL(blob);finalImage.src=photoUrl;download.href=photoUrl;
+      result.style.display='block';video.style.display='none';take.disabled=true;flip.disabled=true;
+      if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+      statusEl.textContent='Photo prise ! Enregistre-la sur ton téléphone.';
+      result.scrollIntoView({behavior:'smooth',block:'start'});
+    },'image/png');
+  };
+  overlay.onerror=()=>statusEl.textContent='Le cadre ne s’est pas chargé. Recharge la page et réessaie.';
+  overlay.src=frame.src;
+});
+document.querySelector('#again').addEventListener('click',()=>{result.style.display='none';video.style.display='block';openCamera();});
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(photoUrl)URL.revokeObjectURL(photoUrl);});
+</script>
+</body>
+</html>
